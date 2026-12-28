@@ -1,0 +1,10 @@
+# Локальное окружение и кеши
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.freebuff/
+
+# Временные файлы Office и логи
+~$*
+*.log

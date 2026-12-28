@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="DocumentManager — корпоративная система электронного документооборота">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234169e1'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial' font-weight='bold' font-size='18' fill='white'%3ED%3C/text%3E%3C/svg%3E">
+  <title>DocumentManager — документооборот</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dm-theme');
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/style.css?v=6">
+  <link rel="stylesheet" href="/css/theme.css?v=6">
+  <link rel="stylesheet" href="/css/mobile.css?v=6">
+  <script src="/js/prefs.js?v=6" defer></script>
+  <script src="/js/api.js?v=6" defer></script>
+  <script src="/js/app.js?v=6" defer></script>
+</head>
+<body>
+  <div id="login-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark">D</span>
+        <span><strong>Document</strong><small>MANAGER</small></span>
+      </div>
+      <div class="eyebrow">ВХОД В СИСТЕМУ</div>
+      <h1>Авторизация</h1>
+      <p class="login-hint">Корпоративная система электронного документооборота. Доступ открыт только зарегистрированным пользователям.</p>
+      <form id="login-form" class="login-form" novalidate>
+        <label class="field"><span>Логин</span><input id="login-username" name="username" autocomplete="username" maxlength="100" required></label>
+        <label class="field"><span>Пароль</span><input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
+        <div id="login-error" class="form-error" role="alert" hidden></div>
+        <button type="submit" class="button button-primary login-submit" id="login-submit">Войти</button>
+      </form>
+      <p class="login-note">Первого администратора создаёт скрипт <code>create_admin.py</code> в терминале.</p>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <button type="button" class="icon-button sidebar-close" id="sidebar-close" aria-label="Закрыть меню">×</button>
+      <a class="brand" href="/" aria-label="DocumentManager — главная">
+        <span class="brand-mark">D</span>
+        <span class="brand-text"><strong>Document</strong><small>MANAGER</small></span>
+      </a>
+      <nav class="sidebar-nav" aria-label="Основная навигация">
+        <div class="sidebar-label">ОБЗОР</div>
+        <a class="nav-item active" id="nav-dashboard" href="#dashboard"><span class="nav-icon">◧</span> Рабочее пространство</a>
+        <a class="nav-item" id="nav-documents" href="#documents"><span class="nav-icon">▤</span> Все документы</a>
+        <div class="sidebar-label">ДОКУМЕНТООБОРОТ</div>
+        <a class="nav-item" id="nav-incoming" href="#incoming"><span class="nav-icon">⇥</span> Входящая корреспонденция</a>
+        <a class="nav-item" id="nav-outgoing" href="#outgoing"><span class="nav-icon">⇤</span> Исходящая корреспонденция</a>
+        <a class="nav-item" id="nav-contracts" href="#contracts"><span class="nav-icon">§</span> Договоры</a>
+        <a class="nav-item" id="nav-approvals" href="#approvals"><span class="nav-icon">✓</span> Согласование <span class="nav-badge" id="nav-approvals-badge" hidden></span></a>
+        <a class="nav-item" id="nav-archive" href="#archive"><span class="nav-icon">▣</span> Архив</a>
+        <div class="sidebar-label">ОРГАНИЗАЦИЯ</div>
+        <a class="nav-item" id="nav-org" href="#org"><span class="nav-icon">◫</span> Подразделения и филиалы</a>
+        <a class="nav-item" id="nav-users" href="#users" hidden><span class="nav-icon">◎</span> Пользователи</a>
+        <a class="nav-item" id="nav-analytics" href="#analytics"><span class="nav-icon">▥</span> Отчётность и аналитика</a>
+        <a class="nav-item" id="nav-settings" href="#settings"><span class="nav-icon">⚙</span> Настройки</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="environment"><span class="environment-dot"></span><span>Локальная система</span></div>
+        <p>DocumentManager<br><span>Корпоративная версия · Web</span></p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-button sidebar-toggle" id="sidebar-toggle" aria-label="Меню">☰</button>
+          <div class="breadcrumbs">Рабочее пространство <span>/</span> <strong id="breadcrumb-current">Обзор</strong></div>
+        </div>
+        <div class="topbar-right">
+          <label class="global-search">
+            <span>⌕</span>
+            <input id="global-search" type="search" placeholder="Быстрый поиск документов…" autocomplete="off" aria-label="Глобальный поиск">
+          </label>
+          <span id="connection-indicator" class="connection"><i></i> Проверка сервера…</span>
+          <div class="notifications-wrap">
+            <button type="button" class="icon-button notifications-button" id="notifications-button" aria-label="Уведомления">🔔<span class="notifications-badge" id="notifications-badge" hidden>0</span></button>
+            <div class="notifications-panel" id="notifications-panel" hidden>
+              <div class="notifications-head"><strong>Уведомления</strong><button type="button" class="link-button" id="notifications-read-all">Прочитать все</button></div>
+              <div class="notifications-list" id="notifications-list"><div class="attachments-empty">Загрузка…</div></div>
+            </div>
+          </div>
+          <span class="user-chip">
+            <span class="avatar" id="user-avatar">?</span>
+            <span class="user-meta"><strong id="user-name">—</strong><small id="user-role">—</small></span>
+          </span>
+          <button type="button" class="button button-quiet logout-button" id="logout-button">Выйти</button>
+        </div>
+      </header>
+
+      <!-- РАБОЧЕЕ ПРОСТРАНСТВО -->
+      <section id="dashboard-view" class="view">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+            <h1 id="greeting-title">Добро пожаловать</h1>
+            <p id="greeting-subtitle">Сводка по документообороту вашей организации.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="dashboard-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+            <button type="button" class="button button-primary" id="dashboard-new-document"><span class="button-plus">＋</span> Новый документ</button>
+          </div>
+        </div>
+
+        <div class="quick-actions" aria-label="Быстрые действия">
+          <button type="button" class="quick-action" data-quick="new-incoming"><span class="quick-icon">⇥</span><span><strong>Входящее письмо</strong><small>Зарегистрировать поступление</small></span></button>
+          <button type="button" class="quick-action" data-quick="new-outgoing"><span class="quick-icon">⇤</span><span><strong>Исходящее письмо</strong><small>Создать отправление</small></span></button>
+          <button type="button" class="quick-action" data-quick="new-contract"><span class="quick-icon">§</span><span><strong>Новый договор</strong><small>Добавить в реестр</small></span></button>
+          <button type="button" class="quick-action" data-quick="approvals"><span class="quick-icon">✓</span><span><strong>Согласование</strong><small>Маршруты и решения</small></span></button>
+          <button type="button" class="quick-action" data-quick="analytics"><span class="quick-icon">▥</span><span><strong>Отчётность</strong><small>Аналитика и экспорт</small></span></button>
+        </div>
+
+        <section class="stats-grid" aria-label="Сводка">
+          <article class="stat-card"><div class="stat-top"><span>Всего документов</span><span class="stat-icon blue">▤</span></div><strong id="stat-total">—</strong><small>В базе данных</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Активные документы</span><span class="stat-icon green">✓</span></div><strong id="stat-active">—</strong><small>В работе и новые</small></article>
+          <article class="stat-card"><div class="stat-top"><span>На согласовании</span><span class="stat-icon amber">◷</span></div><strong id="stat-approval">—</strong><small>Ожидают решения</small></article>
+          <article class="stat-card"><div class="stat-top"><span>В архиве</span><span class="stat-icon violet">▣</span></div><strong id="stat-archived">—</strong><small>Архивные документы</small></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h2>График активности</h2><p>Действия и новые документы за 14 дней</p></div><span class="result-count" id="activity-total">—</span></div>
+            <div class="chart-box" id="dashboard-activity-chart"><div class="attachments-empty">Загрузка…</div></div>
+          </article>
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h2>Категории документов</h2><p>Распределение по категориям</p></div></div>
+            <div class="chart-box" id="dashboard-category-chart"><div class="attachments-empty">Загрузка…</div></div>
+            <div class="status-mini-grid" aria-label="Статусы">
+              <div class="mini-stat"><span>Новые</span><strong id="stat-new">—</strong></div>
+              <div class="mini-stat"><span>В работе</span><strong id="stat-progress">—</strong></div>
+              <div class="mini-stat"><span>Проверены</span><strong id="stat-done">—</strong></div>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Уведомления о событиях</h2><p>Важные сроки и назначения</p></div></div>
+            <div class="activity-list" id="dashboard-events"><div class="attachments-empty">Загрузка…</div></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Последние действия</h2><p>Кто и когда менял документы</p></div></div>
+            <div class="activity-list" id="dashboard-actions"><div class="attachments-empty">Загрузка…</div></div>
+          </article>
+          <article class="panel panel-wide">
+            <div class="panel-heading"><div><h2>Последние добавленные документы</h2><p>Недавно поступившие записи</p></div><button type="button" class="link-button" id="dashboard-all-documents">Все документы <span aria-hidden="true">→</span></button></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>НАЗВАНИЕ</th><th>КАТЕГОРИЯ</th><th>ФИЛИАЛ</th><th>ДАТА</th><th>СТАТУС</th></tr></thead>
+                <tbody id="dashboard-documents"><tr><td colspan="5" class="loading-cell"><span class="spinner"></span> Загрузка…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <!-- ДОКУМЕНТЫ -->
+      <section id="documents-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">УПРАВЛЕНИЕ ДАННЫМИ</div>
+            <h1>Все документы</h1>
+            <p>Создавайте, находите и отслеживайте документы в одном месте.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="refresh-documents"><span aria-hidden="true">↻</span> Обновить</button>
+            <div class="menu-wrap">
+              <button type="button" class="button button-quiet" id="documents-export-toggle"><span aria-hidden="true">⇩</span> Экспорт</button>
+              <div class="menu" id="documents-export-menu" hidden>
+                <button type="button" class="menu-item" data-export="xlsx">Отчёт Excel (.xlsx)</button>
+                <button type="button" class="menu-item" data-export="pdf">Отчёт PDF (.pdf)</button>
+              </div>
+            </div>
+            <button type="button" class="button button-primary" id="add-document"><span class="button-plus">＋</span> Добавить документ</button>
+          </div>
+        </div>
+
+        <section class="documents-panel">
+          <div class="panel-heading"><div><h2>Список документов</h2><p>Управление записями и их состоянием</p></div><span id="result-count" class="result-count">Загрузка…</span></div>
+          <div class="toolbar">
+            <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Поиск по названию, описанию, автору и тексту сканов…" autocomplete="off"><kbd>Ctrl K</kbd></label>
+            <button type="button" class="button button-quiet" id="toggle-filters">Фильтры <span aria-hidden="true">▾</span></button>
+            <div class="filter-wrap"><label for="category-filter">Категория</label><input id="category-filter" type="text" placeholder="Все категории" list="category-options"><datalist id="category-options"></datalist></div>
+            <div class="filter-wrap"><label for="status-filter">Статус</label><input id="status-filter" type="text" placeholder="Все статусы" list="status-options"><datalist id="status-options"></datalist></div>
+            <button type="button" id="reset-filters" class="button button-quiet">Сбросить</button>
+          </div>
+          <div class="advanced-filters" id="advanced-filters" hidden>
+            <label class="filter-field"><span>Автор</span><select id="filter-author"><option value="">Все авторы</option></select></label>
+            <label class="filter-field"><span>Последний редактор</span><select id="filter-editor"><option value="">Все редакторы</option></select></label>
+            <label class="filter-field"><span>Филиал</span><select id="filter-branch"><option value="">Все филиалы</option></select></label>
+            <label class="filter-field"><span>Подразделение</span><select id="filter-department"><option value="">Все подразделения</option></select></label>
+            <label class="filter-field"><span>Тип документа</span><select id="filter-type"><option value="">Все типы</option></select></label>
+            <label class="filter-field"><span>Создан с</span><input id="filter-date-from" type="date"></label>
+            <label class="filter-field"><span>Создан по</span><input id="filter-date-to" type="date"></label>
+            <label class="filter-field"><span>Изменён с</span><input id="filter-updated-from" type="date"></label>
+            <label class="filter-field"><span>Изменён по</span><input id="filter-updated-to" type="date"></label>
+            <label class="filter-field"><span>Сортировка</span><select id="sort-by"><option value="id">По умолчанию</option><option value="created_at">По дате создания</option><option value="updated_at">По дате изменения</option><option value="title">По названию</option><option value="author">По автору</option><option value="status">По статусу</option><option value="category">По категории</option><option value="date">По дате документа</option></select></label>
+            <label class="filter-field"><span>Направление</span><select id="sort-dir"><option value="desc">По убыванию</option><option value="asc">По возрастанию</option></select></label>
+          </div>
+          <div class="active-filters" id="active-filters" hidden></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="id-column">ID</th><th>НАЗВАНИЕ ДОКУМЕНТА</th><th>КАТЕГОРИЯ</th><th>ФИЛИАЛ / ПОДРАЗДЕЛЕНИЕ</th><th>ДАТА</th><th>СТАТУС</th><th>АВТОР</th><th class="actions-column">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody id="documents-body"><tr><td colspan="8" class="loading-cell"><span class="spinner"></span> Загружаем документы…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="page-summary">—</span><div class="pagination"><label for="page-size">Строк:</label><select id="page-size"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select><button type="button" id="prev-page" class="page-button" aria-label="Предыдущая страница">‹</button><span id="page-number">1 / 1</span><button type="button" id="next-page" class="page-button" aria-label="Следующая страница">›</button></div></div>
+        </section>
+      </section>
+
+      <!-- КОРРЕСПОНДЕНЦИЯ -->
+      <section id="correspondence-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow" id="correspondence-eyebrow">КОРРЕСПОНДЕНЦИЯ</div>
+            <h1 id="correspondence-title">Входящая корреспонденция</h1>
+            <p id="correspondence-subtitle">Регистрация входящих писем и контроль сроков ответа.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="corr-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+            <button type="button" class="button button-primary" id="add-correspondence"><span class="button-plus">＋</span> <span id="add-correspondence-label">Зарегистрировать письмо</span></button>
+          </div>
+        </div>
+        <section class="documents-panel">
+          <div class="panel-heading"><div><h2 id="corr-panel-title">Реестр писем</h2><p>Поиск, фильтрация и сортировка корреспонденции</p></div><span id="corr-count" class="result-count">Загрузка…</span></div>
+          <div class="toolbar">
+            <label class="search-box"><span>⌕</span><input id="corr-search" type="search" placeholder="Номер, отправитель, получатель, тема, исполнитель…" autocomplete="off"></label>
+            <div class="filter-wrap"><label for="corr-status">Статус</label><select id="corr-status"><option value="">Все статусы</option></select></div>
+            <div class="filter-wrap"><label for="corr-assignee">Исполнитель</label><select id="corr-assignee"><option value="">Все исполнители</option></select></div>
+            <div class="filter-wrap"><label for="corr-date-from">Период с</label><input id="corr-date-from" type="date"></div>
+            <div class="filter-wrap"><label for="corr-date-to">по</label><input id="corr-date-to" type="date"></div>
+            <div class="filter-wrap"><label for="corr-sort-by">Сортировка</label><select id="corr-sort-by"><option value="created_at">По дате создания</option><option value="date">По дате письма</option><option value="reg_number">По номеру</option><option value="subject">По теме</option><option value="status">По статусу</option><option value="assignee">По исполнителю</option></select></div>
+            <div class="filter-wrap"><label for="corr-sort-dir">Порядок</label><select id="corr-sort-dir"><option value="desc">По убыванию</option><option value="asc">По возрастанию</option></select></div>
+            <button type="button" id="corr-reset" class="button button-quiet">Сбросить</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>РЕГ. НОМЕР</th><th>ТЕМА</th><th>ОТПРАВИТЕЛЬ / ПОЛУЧАТЕЛЬ</th><th>ДАТА</th><th>ИСПОЛНИТЕЛЬ</th><th>СРОК</th><th>СТАТУС</th><th class="actions-column">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody id="correspondence-body"><tr><td colspan="8" class="loading-cell"><span class="spinner"></span> Загружаем письма…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="corr-page-summary">—</span><div class="pagination"><button type="button" id="corr-prev" class="page-button" aria-label="Предыдущая страница">‹</button><span id="corr-page-number">1 / 1</span><button type="button" id="corr-next" class="page-button" aria-label="Следующая страница">›</button></div></div>
+        </section>
+      </section>
+
+      <!-- ДОГОВОРЫ -->
+      <section id="contracts-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">РЕЕСТР ДОГОВОРОВ</div>
+            <h1>Договоры</h1>
+            <p>Учёт договоров, сроков действия и ответственных сотрудников.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="contracts-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+            <button type="button" class="button button-primary" id="add-contract"><span class="button-plus">＋</span> Новый договор</button>
+          </div>
+        </div>
+        <section class="documents-panel">
+          <div class="panel-heading"><div><h2>Реестр договоров</h2><p id="contracts-summary">—</p></div><span id="contracts-count" class="result-count">Загрузка…</span></div>
+          <div class="toolbar">
+            <label class="search-box"><span>⌕</span><input id="contract-search" type="search" placeholder="Номер, название, контрагент, ответственный…" autocomplete="off"></label>
+            <div class="filter-wrap"><label for="contract-status">Статус</label><select id="contract-status"><option value="">Все статусы</option></select></div>
+            <div class="filter-wrap"><label for="contract-counterparty">Контрагент</label><select id="contract-counterparty"><option value="">Все контрагенты</option></select></div>
+            <div class="filter-wrap"><label for="contract-responsible">Ответственный</label><select id="contract-responsible"><option value="">Все ответственные</option></select></div>
+            <div class="filter-wrap"><label for="contract-expiring">Срок действия</label><select id="contract-expiring"><option value="">Все договоры</option><option value="30">Истекают в 30 дней</option><option value="60">Истекают в 60 дней</option><option value="90">Истекают в 90 дней</option><option value="expired">Просрочены</option></select></div>
+            <div class="filter-wrap"><label for="contract-sort-by">Сортировка</label><select id="contract-sort-by"><option value="created_at">По дате создания</option><option value="end_date">По дате окончания</option><option value="signed_date">По дате заключения</option><option value="title">По названию</option><option value="amount">По сумме</option><option value="counterparty">По контрагенту</option><option value="status">По статусу</option></select></div>
+            <div class="filter-wrap"><label for="contract-sort-dir">Порядок</label><select id="contract-sort-dir"><option value="desc">По убыванию</option><option value="asc">По возрастанию</option></select></div>
+            <label class="checkbox-field"><input type="checkbox" id="contract-overdue-only"> Только просроченные</label>
+            <button type="button" id="contract-reset" class="button button-quiet">Сбросить</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>НОМЕР</th><th>НАЗВАНИЕ</th><th>КОНТРАГЕНТ</th><th>ЗАКЛЮЧЁН</th><th>ОКОНЧАНИЕ</th><th>СУММА</th><th>ОТВЕТСТВЕННЫЙ</th><th>СТАТУС</th><th class="actions-column">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody id="contracts-body"><tr><td colspan="9" class="loading-cell"><span class="spinner"></span> Загружаем договоры…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="contracts-page-summary">—</span><div class="pagination"><button type="button" id="contracts-prev" class="page-button" aria-label="Предыдущая страница">‹</button><span id="contracts-page-number">1 / 1</span><button type="button" id="contracts-next" class="page-button" aria-label="Следующая страница">›</button></div></div>
+        </section>
+      </section>
+
+      <!-- СОГЛАСОВАНИЕ -->
+      <section id="approvals-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">СОГЛАСОВАНИЕ ДОКУМЕНТОВ</div>
+            <h1>Согласование</h1>
+            <p>Маршруты согласования, текущие этапы и история решений.</p>
+          </div>
+          <div class="heading-actions">
+            <select id="approval-view-filter" class="inline-select" aria-label="Фильтр маршрутов"><option value="all">Все маршруты</option><option value="pending">Ожидают моего решения</option><option value="mine">Мои маршруты</option></select>
+            <select id="approval-status-filter" class="inline-select" aria-label="Статус маршрута"><option value="">Все статусы</option><option value="in_progress">В процессе</option><option value="approved">Согласовано</option><option value="rejected">Отклонено</option><option value="returned">На доработке</option><option value="cancelled">Отменено</option></select>
+            <button type="button" class="button button-quiet" id="approvals-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+          </div>
+        </div>
+        <section class="documents-panel">
+          <div class="panel-heading"><div><h2>Маршруты согласования</h2><p>Нажмите на маршрут, чтобы открыть этапы и принять решение</p></div><span id="approvals-count" class="result-count">Загрузка…</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>ДОКУМЕНТ</th><th>ИНИЦИАТОР</th><th>РЕЖИМ</th><th>ЭТАП</th><th>ТЕКУЩИЙ СОГЛАСУЮЩИЙ</th><th>СТАТУС</th><th class="actions-column">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody id="approvals-body"><tr><td colspan="8" class="loading-cell"><span class="spinner"></span> Загружаем маршруты…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="approvals-page-summary">—</span><div class="pagination"><button type="button" id="approvals-prev" class="page-button" aria-label="Предыдущая страница">‹</button><span id="approvals-page-number">1 / 1</span><button type="button" id="approvals-next" class="page-button" aria-label="Следующая страница">›</button></div></div>
+        </section>
+      </section>
+
+      <!-- АРХИВ -->
+      <section id="archive-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">АРХИВ ДОКУМЕНТОВ</div>
+            <h1>Архив</h1>
+            <p>Архивные документы можно просмотреть, восстановить или удалить безвозвратно.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="archive-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+          </div>
+        </div>
+        <section class="documents-panel">
+          <div class="panel-heading"><div><h2>Архивные записи</h2><p>Документы, перемещённые в архив</p></div><span id="archive-count" class="result-count">Загрузка…</span></div>
+          <div class="toolbar">
+            <label class="search-box"><span>⌕</span><input id="archive-search" type="search" placeholder="Поиск по архиву…" autocomplete="off"></label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="id-column">ID</th><th>НАЗВАНИЕ</th><th>КАТЕГОРИЯ</th><th>ДАТА</th><th>СТАТУС</th><th>АРХИВИРОВАН</th><th class="actions-column">ДЕЙСТВИЯ</th></tr></thead>
+              <tbody id="archive-body"><tr><td colspan="7" class="loading-cell"><span class="spinner"></span> Загружаем архив…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="archive-page-summary">—</span><div class="pagination"><button type="button" id="archive-prev" class="page-button" aria-label="Предыдущая страница">‹</button><span id="archive-page-number">1 / 1</span><button type="button" id="archive-next" class="page-button" aria-label="Следующая страница">›</button></div></div>
+        </section>
+      </section>
+
+      <!-- ПОДРАЗДЕЛЕНИЯ И ФИЛИАЛЫ -->
+      <section id="org-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">ОРГАНИЗАЦИОННАЯ СТРУКТУРА</div>
+            <h1>Подразделения и филиалы</h1>
+            <p>Филиалы, подразделения, руководители и сотрудники.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="org-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+            <button type="button" class="button button-quiet" id="org-assign-user">Назначить сотрудника</button>
+            <button type="button" class="button button-primary" id="add-branch"><span class="button-plus">＋</span> Новый филиал</button>
+          </div>
+        </div>
+        <div class="org-tree" id="org-tree"><div class="attachments-empty"><span class="spinner"></span> Загрузка структуры…</div></div>
+      </section>
+
+      <!-- ПОЛЬЗОВАТЕЛИ -->
+      <section id="users-view" class="view documents-panel users-panel" hidden>
+        <div class="panel-heading">
+          <div>
+            <div class="eyebrow">АДМИНИСТРИРОВАНИЕ</div>
+            <h2>Пользователи</h2>
+            <p>Создание учётных записей, роли и привязка к подразделениям</p>
+          </div>
+          <button type="button" class="button button-primary" id="add-user"><span class="button-plus">＋</span> Добавить пользователя</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="id-column">ID</th><th>ЛОГИН</th><th>СОТРУДНИК</th><th>ФИЛИАЛ / ПОДРАЗДЕЛЕНИЕ</th><th>РОЛЬ</th><th class="users-actions-column">ДЕЙСТВИЯ</th></tr></thead>
+            <tbody id="users-body"><tr><td colspan="6" class="loading-cell"><span class="spinner"></span> Загружаем пользователей…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="users-hint">Роли: <b>admin</b> — полный доступ и управление пользователями, <b>editor</b> — просмотр и изменение документов, <b>viewer</b> — только просмотр. Привязка к филиалу ограничивает видимость документов.</p>
+      </section>
+
+      <!-- АНАЛИТИКА -->
+      <section id="analytics-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">ОТЧЁТНОСТЬ И АНАЛИТИКА</div>
+            <h1>Отчётность и аналитика</h1>
+            <p>Реальные данные базы: документы, корреспонденция, договоры и согласование.</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="button button-quiet" id="analytics-refresh"><span aria-hidden="true">↻</span> Обновить</button>
+            <a class="button button-quiet" id="analytics-export-xlsx" href="#" download><span aria-hidden="true">⇩</span> Excel</a>
+            <a class="button button-primary" id="analytics-export-pdf" href="#" download><span aria-hidden="true">⇩</span> PDF</a>
+          </div>
+        </div>
+        <section class="documents-panel analytics-filters">
+          <div class="filter-row">
+            <label class="filter-field"><span>Период с</span><input id="analytics-date-from" type="date"></label>
+            <label class="filter-field"><span>Период по</span><input id="analytics-date-to" type="date"></label>
+            <label class="filter-field"><span>Филиал</span><select id="analytics-branch"><option value="">Все филиалы</option></select></label>
+            <label class="filter-field"><span>Подразделение</span><select id="analytics-department"><option value="">Все подразделения</option></select></label>
+            <button type="button" class="button button-primary" id="analytics-apply">Применить</button>
+            <button type="button" class="button button-quiet" id="analytics-reset">Сбросить</button>
+          </div>
+        </section>
+        <section class="stats-grid stats-grid-6" aria-label="Ключевые показатели">
+          <article class="stat-card"><div class="stat-top"><span>Документы</span><span class="stat-icon blue">▤</span></div><strong id="analytics-total">—</strong><small>За выбранный период</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Входящие</span><span class="stat-icon green">⇥</span></div><strong id="analytics-incoming">—</strong><small>Письма</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Исходящие</span><span class="stat-icon violet">⇤</span></div><strong id="analytics-outgoing">—</strong><small>Письма</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Договоры</span><span class="stat-icon amber">§</span></div><strong id="analytics-contracts">—</strong><small id="analytics-contracts-sub">—</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Согласовано</span><span class="stat-icon green">✓</span></div><strong id="analytics-approved">—</strong><small id="analytics-approvals-sub">—</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Ср. время согласования</span><span class="stat-icon blue">◷</span></div><strong id="analytics-avg">—</strong><small>Часов на маршрут</small></article>
+        </section>
+        <div class="dashboard-grid">
+          <article class="panel panel-wide chart-panel"><div class="panel-heading"><div><h2>Динамика по месяцам</h2><p>Документы, письма и договоры</p></div></div><div class="chart-box chart-tall" id="chart-monthly"><div class="attachments-empty">Загрузка…</div></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Документы по филиалам</h2><p>Количество документов</p></div></div><div class="chart-box" id="chart-branch"></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Документы по подразделениям</h2><p>Количество документов</p></div></div><div class="chart-box" id="chart-department"></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Распределение по категориям</h2><p>Документы по категориям</p></div></div><div class="chart-box" id="chart-category"></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Распределение по статусам</h2><p>Документы по статусам</p></div></div><div class="chart-box" id="chart-status"></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Статистика согласования</h2><p>Маршруты по результатам</p></div></div><div class="chart-box" id="chart-approvals"></div></article>
+          <article class="panel chart-panel"><div class="panel-heading"><div><h2>Активность пользователей</h2><p>Действия в системе</p></div></div><div class="chart-box" id="chart-activity"></div></article>
+        </div>
+      </section>
+
+      <!-- НАСТРОЙКИ -->
+      <section id="settings-view" class="view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">НАСТРОЙКИ</div>
+            <h1>Настройки</h1>
+            <p>Профиль пользователя, безопасность и параметры интерфейса.</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Профиль</h2><p>Данные текущей учётной записи</p></div></div>
+            <div id="settings-profile" class="detail-grid"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Смена пароля</h2><p>После смены пароля другие сессии завершаются</p></div></div>
+            <form id="password-form" class="form-grid single-column" novalidate>
+              <label class="field field-full"><span>Текущий пароль <b>*</b></span><input id="password-current" type="password" autocomplete="current-password" maxlength="200" required></label>
+              <label class="field field-full"><span>Новый пароль <b>*</b></span><input id="password-new" type="password" autocomplete="new-password" minlength="8" maxlength="200" required><small class="field-hint">Не менее 8 символов</small></label>
+              <div id="password-error" class="form-error" role="alert" hidden></div>
+              <div class="modal-actions"><button type="submit" class="button button-primary" id="password-submit">Изменить пароль</button></div>
+            </form>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Оформление и язык</h2><p>Тема и язык интерфейса</p></div></div>
+            <div class="theme-choice" role="group" aria-label="Тема интерфейса">
+              <button type="button" class="button button-quiet" data-theme-choice="light"><span aria-hidden="true">☾</span> Светлая тема</button>
+              <button type="button" class="button button-quiet" data-theme-choice="dark"><span aria-hidden="true">☀</span> Тёмная тема</button>
+            </div>
+            <p class="settings-hint">Язык (RU / KZ / ENG) переключается в верхней панели. Выбранные параметры сохраняются в браузере.</p>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>О системе</h2><p>Параметры подключения</p></div></div>
+            <div id="settings-system" class="detail-grid"></div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="page-footer">© <span id="year"></span> DocumentManager <span>·</span> Корпоративная система с вымышленными данными</footer>
+    </main>
+
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Мобильная навигация">
+      <a class="mobile-nav-item" href="#dashboard" data-mobile-nav="dashboard" aria-label="Обзор"><span class="mobile-nav-icon" aria-hidden="true">◧</span><span class="mobile-nav-label">Обзор</span></a>
+      <a class="mobile-nav-item" href="#documents" data-mobile-nav="documents" aria-label="Все документы"><span class="mobile-nav-icon" aria-hidden="true">▤</span><span class="mobile-nav-label">Документы</span></a>
+      <a class="mobile-nav-item" href="#incoming" data-mobile-nav="incoming outgoing" aria-label="Письма"><span class="mobile-nav-icon" aria-hidden="true">⇥</span><span class="mobile-nav-label">Письма</span></a>
+      <a class="mobile-nav-item" href="#approvals" data-mobile-nav="approvals" aria-label="Согласование"><span class="mobile-nav-icon" aria-hidden="true">✓</span><span class="mobile-nav-label">Согласование</span><span class="nav-badge" id="mobile-approvals-badge" hidden></span></a>
+      <button type="button" class="mobile-nav-item" id="mobile-more" aria-label="Все разделы" aria-controls="sidebar" aria-expanded="false"><span class="mobile-nav-icon" aria-hidden="true">☰</span><span class="mobile-nav-label">Ещё</span></button>
+    </nav>
+  </div>
+
+  <!-- ДОКУМЕНТ: ФОРМА -->
+  <dialog id="document-dialog" class="modal">
+    <form id="document-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow" id="form-eyebrow">НОВАЯ ЗАПИСЬ</div><h2 id="form-title">Добавить документ</h2><p>Заполните основные сведения о документе.</p></div><button type="button" class="icon-button" data-close="document-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="document-id">
+      <div class="form-grid">
+        <label class="field field-full"><span>Название документа <b>*</b></span><input id="field-title" name="title" maxlength="250" required placeholder="Например, Договор №15-А"></label>
+        <label class="field"><span>Категория <b>*</b></span><input id="field-category" name="category" maxlength="100" required list="category-options" placeholder="Например, Договор"></label>
+        <label class="field"><span>Тип документа</span><select id="field-document-type" name="document_type"><option value="Общее">Общее</option><option value="Входящий">Входящий</option><option value="Исходящий">Исходящий</option><option value="Внутренний">Внутренний</option><option value="Договор">Договор</option><option value="Приказ">Приказ</option><option value="Служебная записка">Служебная записка</option><option value="Прочее">Прочее</option></select></label>
+        <label class="field"><span>Дата <b>*</b></span><input id="field-date" name="date" type="date" required></label>
+        <label class="field"><span>Статус <b>*</b></span><input id="field-status" name="status" maxlength="50" required list="status-options" placeholder="Например, Новый"></label>
+        <label class="field"><span>Филиал</span><select id="field-branch" name="branch_id"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="field-department" name="department_id"><option value="">Не указано</option></select></label>
+        <label class="field field-full"><span>Описание</span><textarea id="field-description" name="description" maxlength="5000" rows="4" placeholder="Краткая информация о документе…"></textarea><small class="field-hint">До 5000 символов</small></label>
+      </div>
+      <div id="form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="document-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-document">Сохранить документ</button></div>
+    </form>
+  </dialog>
+
+  <!-- ДОКУМЕНТ: КАРТОЧКА -->
+  <dialog id="details-dialog" class="modal details-modal">
+    <div class="modal-header"><div><div class="eyebrow">КАРТОЧКА ДОКУМЕНТА</div><h2>Информация о документе</h2><p>Полные сведения о выбранной записи.</p></div><button type="button" class="icon-button" data-close="details-dialog" aria-label="Закрыть">×</button></div>
+    <div id="details-content"></div>
+    <section class="approval-section" aria-label="Согласование документа">
+      <div class="attachments-heading"><div><h3>Согласование</h3><span>Маршрут и история решений</span></div><button type="button" class="button button-quiet small-button" id="details-approve-start">Отправить на согласование</button></div>
+      <div id="details-approval-info"><div class="attachments-empty">Маршрут не создан.</div></div>
+      <div id="details-decision" class="decision-box" hidden>
+        <label class="field"><span>Комментарий к решению</span><textarea id="approval-decision-comment" rows="2" maxlength="2000" placeholder="Обязателен при отклонении или возврате"></textarea></label>
+        <div class="decision-actions">
+          <button type="button" class="button button-primary small-button" id="approval-approve">Одобрить</button>
+          <button type="button" class="button button-quiet small-button" id="approval-return">На доработку</button>
+          <button type="button" class="button button-danger small-button" id="approval-reject">Отклонить</button>
+        </div>
+      </div>
+    </section>
+    <section class="attachments-section" aria-label="Вложения документа">
+      <div class="attachments-heading">
+        <div><h3>Вложения</h3><span>Документы и изображения · до 10 МБ</span></div>
+        <span id="attachments-count" class="result-count">—</span>
+      </div>
+      <div id="attachments-list" class="attachments-list"><div class="attachments-empty">Загрузка…</div></div>
+      <div id="attachment-upload" class="attachment-upload" hidden>
+        <input id="attachment-file" type="file" accept=".pdf,.txt,.csv,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.png,.jpg,.jpeg,.gif,.webp" aria-label="Файл для загрузки">
+        <button type="button" class="button button-primary small-button" id="attachment-upload-button">Загрузить</button>
+      </div>
+      <div id="attachment-error" class="form-error" role="alert" hidden></div>
+    </section>
+    <div id="details-history-box" class="history-box"><h3>История документа</h3><div id="details-history">—</div></div>
+    <div class="modal-actions"><button type="button" class="button button-quiet" data-close="details-dialog">Закрыть</button><button type="button" class="button button-quiet" id="details-archive">В архив</button><button type="button" class="button button-primary" id="details-edit">Редактировать</button></div>
+  </dialog>
+
+  <!-- СОГЛАСОВАНИЕ: ЗАПУСК -->
+  <dialog id="approval-dialog" class="modal">
+    <form id="approval-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow">СОГЛАСОВАНИЕ</div><h2>Направить документ на согласование</h2><p id="approval-document-title">—</p></div><button type="button" class="icon-button" data-close="approval-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="approval-document-id">
+      <div class="form-grid">
+        <label class="field"><span>Режим согласования <b>*</b></span><select id="approval-mode"><option value="sequential">Последовательный — согласующие по очереди</option><option value="parallel">Параллельный — все одновременно</option></select></label>
+        <label class="field"><span>Комментарий инициатора</span><input id="approval-init-comment" maxlength="1000" placeholder="Например, Прошу согласовать проект"></label>
+        <div class="field field-full"><span>Согласующие <b>*</b></span><div id="approval-approvers" class="approvers-list"></div></div>
+      </div>
+      <div id="approval-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="approval-dialog">Отмена</button><button type="submit" class="button button-primary" id="approval-submit">Запустить согласование</button></div>
+    </form>
+  </dialog>
+
+  <!-- СОГЛАСОВАНИЕ: КАРТОЧКА -->
+  <dialog id="approval-details-dialog" class="modal details-modal">
+    <div class="modal-header"><div><div class="eyebrow">МАРШРУТ СОГЛАСОВАНИЯ</div><h2>Этапы и решения</h2><p>История решений по документу</p></div><button type="button" class="icon-button" data-close="approval-details-dialog" aria-label="Закрыть">×</button></div>
+    <div id="approval-details-content"></div>
+    <section class="approval-section">
+      <div class="attachments-heading"><div><h3>Этапы согласования</h3><span>Последовательность и результаты</span></div></div>
+      <div id="approval-details-steps" class="steps-list"></div>
+      <div id="approval-details-decision" class="decision-box" hidden>
+        <label class="field"><span>Комментарий к решению</span><textarea id="approval-details-comment" rows="2" maxlength="2000" placeholder="Обязателен при отклонении или возврате"></textarea></label>
+        <div class="decision-actions">
+          <button type="button" class="button button-primary small-button" id="approval-details-approve">Одобрить</button>
+          <button type="button" class="button button-quiet small-button" id="approval-details-return">На доработку</button>
+          <button type="button" class="button button-danger small-button" id="approval-details-reject">Отклонить</button>
+        </div>
+      </div>
+      <div id="approval-details-error" class="form-error" role="alert" hidden></div>
+    </section>
+    <div class="modal-actions"><button type="button" class="button button-quiet" data-close="approval-details-dialog">Закрыть</button><button type="button" class="button button-quiet" id="approval-details-cancel" hidden>Отменить маршрут</button></div>
+  </dialog>
+
+  <!-- КОРРЕСПОНДЕНЦИЯ: ФОРМА -->
+  <dialog id="correspondence-dialog" class="modal">
+    <form id="correspondence-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow" id="corr-form-eyebrow">НОВОЕ ПИСЬМО</div><h2 id="corr-form-title">Зарегистрировать письмо</h2><p>Регистрационный номер присваивается автоматически.</p></div><button type="button" class="icon-button" data-close="correspondence-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="corr-id"><input type="hidden" id="corr-kind">
+      <div class="form-grid">
+        <label class="field field-full"><span>Тема <b>*</b></span><input id="corr-field-subject" maxlength="500" required placeholder="Тема письма"></label>
+        <label class="field"><span>Отправитель</span><input id="corr-field-sender" maxlength="250" placeholder="Организация или сотрудник"></label>
+        <label class="field"><span>Получатель</span><input id="corr-field-recipient" maxlength="250" placeholder="Организация или сотрудник"></label>
+        <label class="field" id="corr-date-received-wrap"><span>Дата поступления</span><input id="corr-field-received-date" type="date"></label>
+        <label class="field" id="corr-date-sent-wrap"><span>Дата отправки</span><input id="corr-field-sent-date" type="date"></label>
+        <label class="field"><span>Исполнитель</span><select id="corr-field-assignee"><option value="">Не назначен</option></select></label>
+        <label class="field"><span>Срок ответа</span><input id="corr-field-due-date" type="date"></label>
+        <label class="field"><span>Статус</span><select id="corr-field-status"></select></label>
+        <label class="field"><span>Филиал</span><select id="corr-field-branch"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="corr-field-department"><option value="">Не указано</option></select></label>
+        <label class="field field-full"><span>Краткое содержание</span><textarea id="corr-field-summary" rows="3" maxlength="5000" placeholder="Краткое содержание письма…"></textarea></label>
+      </div>
+      <div id="corr-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="correspondence-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-correspondence">Сохранить письмо</button></div>
+    </form>
+  </dialog>
+
+  <!-- КОРРЕСПОНДЕНЦИЯ: КАРТОЧКА -->
+  <dialog id="correspondence-details-dialog" class="modal details-modal">
+    <div class="modal-header"><div><div class="eyebrow">КАРТОЧКА ПИСЬМА</div><h2>Сведения о письме</h2><p>История обработки и вложения</p></div><button type="button" class="icon-button" data-close="correspondence-details-dialog" aria-label="Закрыть">×</button></div>
+    <div id="corr-details-content"></div>
+    <section class="attachments-section">
+      <div class="attachments-heading"><div><h3>Смена статуса</h3><span>Статус и комментарий попадут в историю</span></div></div>
+      <form id="corr-status-form" class="inline-form">
+        <select id="corr-status-select" aria-label="Новый статус"></select>
+        <input id="corr-status-comment" maxlength="1000" placeholder="Комментарий к статусу">
+        <button type="submit" class="button button-primary small-button" id="corr-status-save">Изменить статус</button>
+      </form>
+      <div id="corr-status-error" class="form-error" role="alert" hidden></div>
+    </section>
+    <section class="attachments-section">
+      <div class="attachments-heading"><div><h3>Вложения</h3><span>Документы и изображения · до 10 МБ</span></div><span id="corr-attachments-count" class="result-count">—</span></div>
+      <div id="corr-attachments-list" class="attachments-list"></div>
+      <div id="corr-attachment-upload" class="attachment-upload" hidden>
+        <input id="corr-attachment-file" type="file" accept=".pdf,.txt,.csv,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.png,.jpg,.jpeg,.gif,.webp" aria-label="Файл для загрузки">
+        <button type="button" class="button button-primary small-button" id="corr-attachment-upload-button">Загрузить</button>
+      </div>
+      <div id="corr-attachment-error" class="form-error" role="alert" hidden></div>
+    </section>
+    <section class="attachments-section">
+      <div class="attachments-heading"><div><h3>История обработки</h3><span>Все события по письму</span></div></div>
+      <div id="corr-events" class="activity-list"></div>
+    </section>
+    <div class="modal-actions"><button type="button" class="button button-quiet" data-close="correspondence-details-dialog">Закрыть</button><button type="button" class="button button-quiet" id="corr-delete-button">Удалить</button><button type="button" class="button button-primary" id="corr-edit-button">Редактировать</button></div>
+  </dialog>
+
+  <!-- ДОГОВОР: ФОРМА -->
+  <dialog id="contract-dialog" class="modal">
+    <form id="contract-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow" id="contract-form-eyebrow">НОВЫЙ ДОГОВОР</div><h2 id="contract-form-title">Добавить договор</h2><p>Если номер не указан, он будет присвоен автоматически.</p></div><button type="button" class="icon-button" data-close="contract-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="contract-id">
+      <div class="form-grid">
+        <label class="field"><span>Номер договора</span><input id="contract-field-number" maxlength="100" placeholder="Автоматически"></label>
+        <label class="field"><span>Название <b>*</b></span><input id="contract-field-title" maxlength="500" required placeholder="Предмет договора"></label>
+        <label class="field field-full"><span>Контрагент <b>*</b></span><input id="contract-field-counterparty" maxlength="250" required placeholder="Организация или лицо"></label>
+        <label class="field"><span>Дата заключения</span><input id="contract-field-signed-date" type="date"></label>
+        <label class="field"><span>Дата окончания</span><input id="contract-field-end-date" type="date"></label>
+        <label class="field"><span>Сумма</span><input id="contract-field-amount" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label class="field"><span>Валюта</span><input id="contract-field-currency" maxlength="10" value="KZT"></label>
+        <label class="field"><span>Ответственный</span><select id="contract-field-responsible"><option value="">Не назначен</option></select></label>
+        <label class="field"><span>Статус</span><input id="contract-field-status" maxlength="50" value="Действует" list="contract-status-options"><datalist id="contract-status-options"><option value="Действует"></option><option value="Подписан"></option><option value="На согласовании"></option><option value="Приостановлен"></option><option value="Расторгнут"></option><option value="Завершён"></option></datalist></label>
+        <label class="field"><span>Филиал</span><select id="contract-field-branch"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="contract-field-department"><option value="">Не указано</option></select></label>
+        <label class="field field-full"><span>Описание</span><textarea id="contract-field-description" rows="3" maxlength="5000" placeholder="Дополнительные сведения…"></textarea></label>
+      </div>
+      <div id="contract-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="contract-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-contract">Сохранить договор</button></div>
+    </form>
+  </dialog>
+
+  <!-- ДОГОВОР: КАРТОЧКА -->
+  <dialog id="contract-details-dialog" class="modal details-modal">
+    <div class="modal-header"><div><div class="eyebrow">КАРТОЧКА ДОГОВОРА</div><h2>Сведения о договоре</h2><p>Условия, сроки и вложения</p></div><button type="button" class="icon-button" data-close="contract-details-dialog" aria-label="Закрыть">×</button></div>
+    <div id="contract-details-content"></div>
+    <section class="attachments-section">
+      <div class="attachments-heading"><div><h3>Вложения</h3><span>Документы и изображения · до 10 МБ</span></div><span id="contract-attachments-count" class="result-count">—</span></div>
+      <div id="contract-attachments-list" class="attachments-list"></div>
+      <div id="contract-attachment-upload" class="attachment-upload" hidden>
+        <input id="contract-attachment-file" type="file" accept=".pdf,.txt,.csv,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.png,.jpg,.jpeg,.gif,.webp" aria-label="Файл для загрузки">
+        <button type="button" class="button button-primary small-button" id="contract-attachment-upload-button">Загрузить</button>
+      </div>
+      <div id="contract-attachment-error" class="form-error" role="alert" hidden></div>
+    </section>
+    <div class="modal-actions"><button type="button" class="button button-quiet" data-close="contract-details-dialog">Закрыть</button><button type="button" class="button button-quiet" id="contract-delete-button">Удалить</button><button type="button" class="button button-primary" id="contract-edit-button">Редактировать</button></div>
+  </dialog>
+
+  <!-- ПОЛЬЗОВАТЕЛИ: СОЗДАНИЕ -->
+  <dialog id="user-dialog" class="modal">
+    <form id="user-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow">НОВАЯ УЧЁТНАЯ ЗАПИСЬ</div><h2>Добавить пользователя</h2><p>Пароль будет сохранён только в виде хеша.</p></div><button type="button" class="icon-button" data-close="user-dialog" aria-label="Закрыть">×</button></div>
+      <div class="form-grid">
+        <label class="field"><span>Логин <b>*</b></span><input id="user-username" name="username" maxlength="100" required autocomplete="off" placeholder="Например, ivanov"></label>
+        <label class="field"><span>Пароль <b>*</b></span><input id="user-password" name="password" type="password" minlength="8" maxlength="200" required autocomplete="new-password"><small class="field-hint">Не менее 8 символов</small></label>
+        <label class="field"><span>ФИО</span><input id="user-full-name" maxlength="200" placeholder="Иванов Иван Иванович"></label>
+        <label class="field"><span>Должность</span><input id="user-position" maxlength="150" placeholder="Например, Специалист"></label>
+        <label class="field"><span>Филиал</span><select id="user-branch"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="user-department"><option value="">Не указано</option></select></label>
+        <label class="field field-full"><span>Роль <b>*</b></span><select id="user-role-select" name="role"><option value="viewer">viewer — только просмотр</option><option value="editor">editor — просмотр, создание и изменение документов</option><option value="admin">admin — полный доступ и управление пользователями</option></select></label>
+      </div>
+      <div id="user-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="user-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-user">Создать пользователя</button></div>
+    </form>
+  </dialog>
+
+  <!-- ПОЛЬЗОВАТЕЛИ: РЕДАКТИРОВАНИЕ -->
+  <dialog id="user-edit-dialog" class="modal">
+    <form id="user-edit-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow">РЕДАКТИРОВАНИЕ</div><h2>Профиль пользователя</h2><p id="user-edit-title">—</p></div><button type="button" class="icon-button" data-close="user-edit-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="user-edit-id">
+      <div class="form-grid">
+        <label class="field"><span>ФИО</span><input id="user-edit-full-name" maxlength="200"></label>
+        <label class="field"><span>Должность</span><input id="user-edit-position" maxlength="150"></label>
+        <label class="field"><span>Филиал</span><select id="user-edit-branch"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="user-edit-department"><option value="">Не указано</option></select></label>
+        <label class="field"><span>Роль</span><select id="user-edit-role"><option value="viewer">viewer — только просмотр</option><option value="editor">editor — редактирование</option><option value="admin">admin — полный доступ</option></select></label>
+      </div>
+      <div id="user-edit-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="user-edit-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-user-edit">Сохранить изменения</button></div>
+    </form>
+  </dialog>
+
+  <!-- ФИЛИАЛ -->
+  <dialog id="branch-dialog" class="modal">
+    <form id="branch-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow" id="branch-form-eyebrow">НОВЫЙ ФИЛИАЛ</div><h2 id="branch-form-title">Добавить филиал</h2><p>Основные сведения о филиале.</p></div><button type="button" class="icon-button" data-close="branch-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="branch-id">
+      <div class="form-grid">
+        <label class="field field-full"><span>Название <b>*</b></span><input id="branch-name" maxlength="150" required placeholder="Например, Филиал Алматы"></label>
+        <label class="field"><span>Код</span><input id="branch-code" maxlength="50" placeholder="ALA"></label>
+        <label class="field"><span>Город</span><input id="branch-city" maxlength="100" placeholder="Алматы"></label>
+        <label class="field field-full"><span>Адрес</span><input id="branch-address" maxlength="300" placeholder="Улица, дом"></label>
+        <label class="field field-full"><span>Руководитель филиала</span><select id="branch-head"><option value="">Не назначен</option></select></label>
+      </div>
+      <div id="branch-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="branch-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-branch">Сохранить филиал</button></div>
+    </form>
+  </dialog>
+
+  <!-- ПОДРАЗДЕЛЕНИЕ -->
+  <dialog id="department-dialog" class="modal">
+    <form id="department-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow" id="department-form-eyebrow">НОВОЕ ПОДРАЗДЕЛЕНИЕ</div><h2 id="department-form-title">Добавить подразделение</h2><p id="department-form-branch">—</p></div><button type="button" class="icon-button" data-close="department-dialog" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="department-id"><input type="hidden" id="department-branch-id">
+      <div class="form-grid">
+        <label class="field field-full"><span>Название <b>*</b></span><input id="department-name" maxlength="150" required placeholder="Например, IT-отдел"></label>
+        <label class="field field-full"><span>Руководитель подразделения</span><select id="department-head"><option value="">Не назначен</option></select></label>
+      </div>
+      <div id="department-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="department-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-department">Сохранить подразделение</button></div>
+    </form>
+  </dialog>
+
+  <!-- НАЗНАЧЕНИЕ СОТРУДНИКА -->
+  <dialog id="assignment-dialog" class="modal">
+    <form id="assignment-form" method="dialog">
+      <div class="modal-header"><div><div class="eyebrow">ОРГАНИЗАЦИОННАЯ СТРУКТУРА</div><h2>Назначить сотрудника</h2><p>Привязка сотрудника к филиалу и подразделению.</p></div><button type="button" class="icon-button" data-close="assignment-dialog" aria-label="Закрыть">×</button></div>
+      <div class="form-grid">
+        <label class="field field-full"><span>Сотрудник <b>*</b></span><select id="assignment-user" required><option value="">Выберите сотрудника</option></select></label>
+        <label class="field"><span>Филиал</span><select id="assignment-branch"><option value="">Не указан</option></select></label>
+        <label class="field"><span>Подразделение</span><select id="assignment-department"><option value="">Не указано</option></select></label>
+        <label class="field field-full"><span>Должность</span><input id="assignment-position" maxlength="150" placeholder="Должность сотрудника"></label>
+      </div>
+      <div id="assignment-form-error" class="form-error" role="alert" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="assignment-dialog">Отмена</button><button type="submit" class="button button-primary" id="save-assignment">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

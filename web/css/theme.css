@@ -1,0 +1,20 @@
+/* Переключатели языка и темы, дополнительные тёмные акценты. */
+.prefs { display: flex; gap: 6px; align-items: center; }
+.prefs select, .prefs button { height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 700 11px var(--font); padding: 0 8px; cursor: pointer; }
+.prefs select:focus, .prefs button:focus { outline: 2px solid var(--blue-soft-2); outline-offset: 1px; }
+.login-card .prefs { justify-content: flex-end; margin-bottom: 12px; }
+:root[data-theme="dark"] .prefs select,
+:root[data-theme="dark"] .prefs button { background: var(--surface-2); border-color: var(--line); color: var(--ink-soft); }
+:root[data-theme="dark"] .table-wrap,
+:root[data-theme="dark"] .table-footer,
+:root[data-theme="dark"] .panel-heading,
+:root[data-theme="dark"] .modal-header,
+:root[data-theme="dark"] .modal-actions { border-color: var(--line-soft); }
+:root[data-theme="dark"] .status-new { background: #23315e; color: #9db4ff; }
+:root[data-theme="dark"] .status-progress { background: #3a2e1b; color: #f0b45a; }
+:root[data-theme="dark"] .status-done { background: #15362b; color: #4bd19b; }
+:root[data-theme="dark"] .status-danger { background: #3b2028; color: #ff7f8b; }
+:root[data-theme="dark"] .attachments-empty.error,
+:root[data-theme="dark"] .form-error { background: #3b2028; color: #ffb4bb; border-color: #532c35; }
+:root[data-theme="dark"] .notification-item.unread { background: #22305a; border-color: #2e3f73; }
+:root[data-theme="dark"] .login-note code { background: var(--surface-3); }

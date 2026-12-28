@@ -1,0 +1,40 @@
+# Render.com Blueprint для DocumentManager (веб-интерфейс + API).
+#
+# Как развернуть:
+#   1. Загрузите проект в Git-репозиторий (GitHub/GitLab/Bitbucket).
+#   2. В Render: New → Blueprint → выберите репозиторий. Render прочитает этот файл.
+#      Либо New → Web Service и укажите команды ниже вручную.
+#   3. После сборки откройте https://<имя-сервиса>.onrender.com
+#      (точный адрес Render покажет в панели; он же доступен в RENDER_EXTERNAL_URL).
+#
+# Особенности бесплатного плана:
+#   * Нет постоянного диска: SQLite (documents.db) и папка storage/ живут
+#     в каталоге проекта и сбрасываются к исходному состоянию при каждом
+#     перезапуске/деплое. Для учебного демо это допустимо; для постоянного
+#     хранения подключите платный Persistent Disk и задайте
+#     DOCUMENT_MANAGER_DB_PATH=/var/data/documents.db,
+#     DOCUMENT_MANAGER_STORAGE_PATH=/var/data/storage
+#     (первого администратора в новой базе создаёт `python create_admin.py`).
+#   * Сервис засыпает после простоя и просыпается при первом запросе.
+#
+# CSRF/Origin: Render автоматически задаёт RENDER_EXTERNAL_URL, и приложение
+# использует его как публичный origin, если DOCUMENT_MANAGER_PUBLIC_ORIGIN
+# не задан явно. Cookie получает флаг Secure (DOCUMENT_MANAGER_COOKIE_SECURE).
+services:
+  - type: web
+    name: documentmanager
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install --upgrade pip && pip install -r requirements-api.txt
+    startCommand: uvicorn backend.api:app --host 0.0.0.0 --port $PORT --no-proxy-headers
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DOCUMENT_MANAGER_COOKIE_SECURE
+        value: "true"
+      # При необходимости можно явно закрепить адрес (например, свой домен):
+      # - key: DOCUMENT_MANAGER_PUBLIC_ORIGIN
+      #   value: https://docs.example.com
