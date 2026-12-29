@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сердце из слов</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Сердце из признаний в любви на разных языках"></canvas>
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const mk=()=>document.createElement('canvas');
+const base=mk(),bx=base.getContext('2d'),bloom=mk(),mx=bloom.getContext('2d');
+const PHRASES=['я тебя люблю','I love you','te amo','je t’aime','ich liebe dich','ti amo','мен сені жақсы көремін','愛してる','我爱你','사랑해','seni seviyorum','eu te amo','أحبك','σ’ αγαπώ','kocham cię','ik hou van jou','я кохаю тебе','मुझे तुमसे प्यार है','ฉันรักคุณ','jag älskar dig','anh yêu em','אני אוהב אותך','♥'];
+// Для контура — только письменности, которые можно изгибать побуквенно
+const EDGE='я тебя люблю ♥ I love you ♥ te amo ♥ je t’aime ♥ мен сені жақсы көремін ♥ ti amo ♥ ich liebe dich ♥ ';
+const FONT='"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+const DUR=.9,BEATS=[11.4,12.7],END=14.2;
+const hx=t=>16*Math.sin(t)**3;
+const hy=t=>13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+let W,H,D,fs,items,ptr,t0=null,running=false,glowReady=false,seed;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+function build(){
+  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);seed=2024;
+  for(const c of[cv,base]){c.width=W*D;c.height=H*D}
+  ctx.setTransform(D,0,0,D,0,0);bx.setTransform(D,0,0,D,0,0);
+  bx.textAlign=ctx.textAlign='center';bx.textBaseline=ctx.textBaseline='middle';
+  const s=Math.min(W*.91/32,H*.89/29),cx=W/2,cy=H/2;
+  fs=Math.max(6.5,Math.min(17,s*32/60));
+  const P=[];
+  for(let i=0;i<=1200;i++){const t=i/1200*2*Math.PI;P.push([cx+hx(t)*s,cy-(hy(t)+2.55)*s])}
+  items=[];ptr=0;glowReady=false;
+
+  // пересечения горизонтали с сердцем
+  const scan=y=>{
+    const x=[];
+    for(let i=0;i<1200;i++){const[a,b]=P[i],[c,d]=P[i+1];if((b>y)!==(d>y))x.push(a+(y-b)/(d-b)*(c-a))}
+    x.sort((a,b)=>a-b);
+    const r=[];for(let i=0;i+1<x.length;i+=2)r.push([x[i],x[i+1]]);return r;
+  };
+  let bag=[];
+  const next=()=>{
+    if(!bag.length){bag=[...PHRASES];for(let i=bag.length-1;i>0;i--){const j=rnd()*(i+1)|0;[bag[i],bag[j]]=[bag[j],bag[i]]}}
+    return bag.pop();
+  };
+  const add=o=>items.push(Object.assign({a:0,sx:1,dx:(cx-o.x)*.07,dy:(cy-o.y)*.07},o));
+
+  function fill(a,b,y,size,back){
+    const w=b-a;if(w<size*.7)return;
+    const L=[],gap=size*.4;let used=0,miss=0;
+    while(miss<20){
+      const p=next(),weight=back?400:[400,600,600,800][rnd()*4|0];
+      const f=`${weight} ${size}px ${FONT}`;ctx.font=f;
+      const m=ctx.measureText(p).width,need=m+(L.length?gap:0);
+      if(used+need<=w*1.07){L.push({p,m,f});used+=need}else miss++;
+    }
+    if(!L.length){ctx.font=`600 ${size}px ${FONT}`;L.push({p:'♥',m:ctx.measureText('♥').width,f:ctx.font});used=L[0].m}
+    const sx=Math.min(1.18,w/used),sum=L.reduce((n,o)=>n+o.m*sx,0);
+    const space=L.length>1?(w-sum)/(L.length-1):0;
+    let x=L.length>1?a:a+(w-sum)/2;
+    for(const o of L){
+      const px=x+o.m*sx/2,dist=Math.hypot((px-cx)/(16*s),(y-cy)/(14.5*s));
+      add({p:o.p,f:o.f,x:px,y,sx,back,
+        col:back?'#a80020':['#ff1f3d','#f01433','#d9062a','#ff3d57','#ff6b7d'][rnd()*rnd()*5|0],
+        al:back?.42:.96,
+        start:back?5.6+rnd()*3.8:3.5+dist*4.8+rnd()*1.1,dist});
+      x+=o.m*sx+space;
+    }
+  }
+  const top=cy-14.5*s,bottom=cy+14.5*s;
+  for(const back of[false,true]){
+    const size=back?fs*.78:fs,step=fs*1.07;
+    for(let y=top+fs+(back?step/2:0);y<bottom-fs*.5;y+=step){
+      const lo=scan(y+size*.45);
+      for(const[a,b]of scan(y-size*.45))for(const[c,d]of lo){
+        const l=Math.max(a,c),r=Math.min(b,d),pad=fs*(back?.7:1.05);
+        if(r>l)fill(l+pad,r-pad,y,size,back);
+      }
+    }
+  }
+  // первые надписи — по одной из центра
+  items.filter(o=>!o.back).sort((a,b)=>a.dist-b.dist).filter((o,i)=>i%3===0).slice(0,7)
+    .forEach((o,i)=>o.start=.8+i*.24);
+
+  // контур растёт от нижней точки вверх по обеим сторонам
+  const len=[0];
+  for(let i=1;i<P.length;i++)len[i]=len[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
+  const total=len[1200],f=`800 ${fs*1.08}px ${FONT}`,chars=[...EDGE];ctx.font=f;
+  for(let u=0,k=0,i=1;;){
+    const ch=chars[k++%chars.length],m=ctx.measureText(ch).width,mid=u+m/2;
+    if(u+m>total)break;
+    while(len[i]<mid)i++;
+    const[a,b]=P[i-1],[c,d]=P[i],q=(mid-len[i-1])/(len[i]-len[i-1]||1);
+    if(ch!==' ')add({p:ch,f,x:a+(c-a)*q,y:b+(d-b)*q,a:Math.atan2(d-b,c-a),col:ch==='♥'?'#ff8a97':'#ff2b47',al:1,
+      start:1.9+Math.abs(mid-total/2)/(total/2)*3.9});
+    u+=m+fs*.04;
+  }
+  items.sort((a,b)=>a.start-b.start);
+}
+
+function draw(c,o,k){
+  const e=1-(1-k)**3,z=.6+.4*e;
+  c.save();
+  c.translate(o.x+o.dx*(1-e),o.y+o.dy*(1-e));
+  c.rotate(o.a);c.scale(o.sx*z,z);
+  c.font=o.f;c.globalAlpha=o.al*e;c.fillStyle=o.col;c.fillText(o.p,0,0);
+  if(k<1){c.globalAlpha=o.al*e*(1-k);c.fillStyle='#ffc2cb';c.fillText(o.p,0,0)}
+  c.restore();
+}
+function stamp(o){
+  bx.save();
+  if(o.back)bx.globalCompositeOperation='destination-over';
+  else{bx.shadowColor='rgba(255,10,50,.75)';bx.shadowBlur=fs*.55*D}
+  draw(bx,o,1);bx.restore();
+}
+const beat=t=>{
+  for(const b of BEATS){const x=(t-b)/.95;if(x>0&&x<1)return x<.22?Math.sin(x/.22*Math.PI/2):(1-(x-.22)/.78)**2.4}
+  return 0;
+};
+
+function frame(now){
+  if(t0===null)t0=now;
+  const t=(now-t0)/1000,v=beat(t);
+  while(ptr<items.length&&items[ptr].start+DUR<=t)stamp(items[ptr++]);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(v){
+    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.6);
+    g.addColorStop(0,`rgba(150,0,30,${.3*v})`);g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
+  ctx.save();
+  ctx.translate(W/2,H/2);ctx.scale(1+.065*v,1+.065*v);ctx.translate(-W/2,-H/2);
+  ctx.drawImage(base,0,0,W,H);
+  for(let i=ptr;i<items.length&&items[i].start<=t;i++)draw(ctx,items[i],Math.max(0,(t-items[i].start)/DUR));
+  if(t>10.4){ // мягкое свечение готового сердца
+    if(!glowReady){
+      bloom.width=Math.ceil(W/4);bloom.height=Math.ceil(H/4);
+      mx.filter='blur(3px)';mx.drawImage(base,0,0,bloom.width,bloom.height);glowReady=true;
+    }
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=Math.min(1,t-10.4)*.3+v*.65;
+    ctx.drawImage(bloom,0,0,W,H);
+  }
+  ctx.restore();
+  running=t<END;
+  if(running)requestAnimationFrame(frame);
+}
+const run=()=>{running=true;requestAnimationFrame(frame)};
+let timer;
+addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{build();if(!running)run()},150)});
+build();run();
+})();
+</script>
+</body>
+</html>
